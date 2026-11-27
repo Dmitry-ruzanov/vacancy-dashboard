@@ -1,191 +1,239 @@
 # -*- coding: utf-8 -*-
 """
-build_dashboard.py — сборка dashboard.html из vacancies.csv.
-
-Дашборд вакансий «аналитик» по данным портала «Работа России»
-(trudvsem.ru). Тёмная тема, карточки статистики по городам,
-таблица вакансий со ссылками на первоисточник.
-
-Защита от пустого CSV: если данных нет или файл не читается,
-старый дашборд НЕ перезаписывается — выводится подсказка.
+build_dashboard.py — сборка HTML-дашборда из vacancies.csv.
+График средних зарплат по городам, карточки городов, фильтр по городу,
+таблица вакансий со ссылками. При пустых/отсутствующих данных старый
+дашборд не перезаписывается.
 """
-
 import csv
 import html
 import os
-import statistics
 import sys
 
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-CSV_FILE = os.path.join(_SCRIPT_DIR, "vacancies.csv")
-HTML_FILE = os.path.join(_SCRIPT_DIR, "dashboard.html")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CSV_PATH = os.path.join(BASE_DIR, "vacancies.csv")
+OUT_PATH = os.path.join(BASE_DIR, "dashboard.html")
 
-CITIES = ["Москва", "Санкт-Петербург", "Самара", "Самара (область)"]
+# --- чтение CSV (устойчиво к разным названиям колонок и кодировкам) ---
 
+def _norm(s):
+    return (s or "").strip().lower().replace(" ", "_").replace("-", "_")
 
-def read_rows():
-    if not os.path.exists(CSV_FILE):
-        return []
-    rows = []
+COL_ALIASES = {
+    "title":    {"название", "вакансия", "должность", "title", "name", "vacancy"},
+    "employer": {"работодатель", "компания", "employer", "company"},
+    "city":     {"город", "регион", "region", "city", "town"},
+    "smin":     {"зарплата_от", "зп_от", "salary_min", "salary_from", "min_salary", "salary_min_rub"},
+    "smax":     {"зарплата_до", "зп_до", "salary_max", "salary_to", "max_salary", "salary_max_rub"},
+    "salary":   {"зарплата", "зп", "salary", "salary_rub"},
+    "url":      {"ссылка", "url", "link", "источник", "source"},
+}
+
+def _pick(row):
+    out = {}
+    for k, v in row.items():
+        nk = _norm(k)
+        for key, aliases in COL_ALIASES.items():
+            if nk in aliases and key not in out:
+                out[key] = (v or "").strip()
+    return out
+
+def _num(s):
+    s = (s or "").replace("\u00a0", "").replace(" ", "")
+    if not s:
+        return None
     try:
-        with open(CSV_FILE, "r", encoding="utf-8-sig") as f:
-            reader = csv.DictReader(f)
-            for r in reader:
-                rows.append(r)
-    except Exception as e:
-        print("Не удалось прочитать vacancies.csv: {}".format(str(e).split("\n")[0]))
-        return []
-    return rows
-
-
-def to_int(x):
-    try:
-        return int(float(str(x).strip()))
-    except (ValueError, TypeError):
+        return int(float(s.replace(",", ".")))
+    except ValueError:
         return None
 
-
-def mid_salary(row):
-    lo = to_int(row.get("salary_from"))
-    hi = to_int(row.get("salary_to"))
-    if lo and hi:
-        return (lo + hi) // 2
-    return lo or hi
-
-
-def fmt_money(x):
-    if x is None:
-        return "—"
-    return "{:,}".format(x).replace(",", " ") + " ₽"
-
-
-def esc(s):
-    return html.escape(str(s or ""))
-
-
-def build_city_cards(rows):
-    cards = []
-    for city in CITIES:
-        city_rows = [r for r in rows if r.get("city") == city]
-        if not city_rows:
+def load_vacancies():
+    if not os.path.exists(CSV_PATH):
+        return []
+    for enc in ("utf-8-sig", "utf-8", "cp1251"):
+        try:
+            with open(CSV_PATH, encoding=enc, newline="") as f:
+                rows = [_pick(r) for r in csv.DictReader(f)]
+            break
+        except (UnicodeDecodeError, UnicodeError):
             continue
-        mids = [m for m in (mid_salary(r) for r in city_rows) if m]
-        avg = int(statistics.mean(mids)) if mids else None
-        cards.append((city, len(city_rows), avg))
-    if not cards:
-        return ""
-    items = []
-    for city, n, avg in cards:
-        items.append(
-            '<div class="card">'
-            '<div class="card-city">{}</div>'
-            '<div class="card-count">{} вакансий</div>'
-            '<div class="card-avg">средняя: {}</div>'
-            "</div>".format(esc(city), n, fmt_money(avg))
-        )
-    return '<div class="cards">{}</div>'.format("".join(items))
-
-
-def build_table(rows):
-    if not rows:
-        return '<p class="empty">Вакансий нет.</p>'
-    trs = []
+    else:
+        return []
+    out = []
     for r in rows:
-        title = esc(r.get("title"))
-        employer = esc(r.get("employer")) or "—"
-        city = esc(r.get("city"))
-        lo = to_int(r.get("salary_from"))
-        hi = to_int(r.get("salary_to"))
-        url = esc(r.get("url"))
-        if lo and hi:
-            salary = ('<span class="from">{} ₽</span> '
-                      '<span class="to">{} ₽</span>'.format(
-                          "{:,}".format(lo).replace(",", " "),
-                          "{:,}".format(hi).replace(",", " ")))
-        elif lo or hi:
-            v = "{:,}".format(lo or hi).replace(",", " ")
-            salary = '<span class="from">{} ₽</span>'.format(v)
-        else:
-            salary = "—"
-        link = ('<a href="{}" target="_blank">Работа России ↗</a>'
-                .format(url) if url else "—")
-        trs.append(
-            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>"
-            .format(title, employer, city, salary, link)
-        )
-    return (
-        "<table>"
-        "<thead><tr><th>Вакансия</th><th>Работодатель</th><th>Город</th>"
-        "<th>Зарплата</th><th>Источник</th></tr></thead>"
-        "<tbody>{}</tbody></table>".format("".join(trs))
-    )
+        if not r.get("title"):
+            continue
+        smin = _num(r.get("smin"))
+        smax = _num(r.get("smax"))
+        if smin is None and smax is None:
+            s = _num(r.get("salary"))
+            smin, smax = (s, s) if s else (None, None)
+        if smin and smax and smin > smax:
+            smin, smax = smax, smin
+        out.append({
+            "title": r["title"],
+            "employer": r.get("employer") or "—",
+            "city": r.get("city") or "—",
+            "smin": smin,
+            "smax": smax,
+            "url": r.get("url") or "",
+        })
+    return out
 
+def fmt_rub(n):
+    if n is None:
+        return "—"
+    return f"{n:,}".replace(",", " ") + " ₽"
 
-TEMPLATE = """<!DOCTYPE html>
+def salary_label(v):
+    if v["smin"] and v["smax"] and v["smin"] != v["smax"]:
+        return fmt_rub(v["smin"]) + " — " + fmt_rub(v["smax"])
+    if v["smin"]:
+        return fmt_rub(v["smin"])
+    return "не указана"
+
+# --- статистика ---
+
+def mid(v):
+    if v["smin"] and v["smax"]:
+        return (v["smin"] + v["smax"]) / 2
+    return v["smin"] or v["smax"] or None
+
+def stats(vacancies, city=None):
+    sub = [v for v in vacancies if city in (None, "all", v["city"])]
+    cities = {}
+    for v in sub:
+        c = cities.setdefault(v["city"], {"n": 0, "sums": [], "total": 0.0, "cnt": 0})
+        c["n"] += 1
+        m = mid(v)
+        if m:
+            c["sums"].append(m)
+            c["total"] += m
+            c["cnt"] += 1
+    return sub, cities
+
+# --- HTML ---
+
+CSS = """
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px; background: #16181d; color: #e8eaed;
+       font-family: 'Segoe UI', Arial, sans-serif; }
+h1 { font-size: 28px; margin: 0 0 4px; }
+.meta { color: #9aa0a6; font-size: 13px; margin-bottom: 24px; }
+.cards { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+.card { background: #1e2128; border: 1px solid #2b2f3a; border-radius: 12px;
+        padding: 18px 22px; min-width: 220px; }
+.card .city { color: #9aa0a6; font-size: 13px; }
+.card .num { font-size: 26px; font-weight: 700; margin: 6px 0 2px; }
+.card .avg { color: #9aa0a6; font-size: 13px; }
+.chart { background: #1e2128; border: 1px solid #2b2f3a; border-radius: 12px;
+         padding: 20px 24px; margin-bottom: 28px; }
+.chart h2 { font-size: 16px; margin: 0 0 16px; font-weight: 600; }
+.bar-row { display: grid; grid-template-columns: 160px 1fr 150px;
+           align-items: center; gap: 12px; margin-bottom: 10px; }
+.bar-name { font-size: 13px; color: #c9cdd4; text-align: right; }
+.bar-track { background: #262a33; border-radius: 6px; height: 22px; overflow: hidden; }
+.bar-fill { background: linear-gradient(90deg, #4f8cff, #7aa8ff);
+            height: 100%; border-radius: 6px; }
+.bar-val { font-size: 13px; color: #9aa0a6; }
+.toolbar { margin-bottom: 12px; }
+.toolbar select { background: #1e2128; color: #e8eaed; border: 1px solid #2b2f3a;
+                  border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+table { width: 100%; border-collapse: collapse; background: #1e2128;
+        border-radius: 12px; overflow: hidden; }
+th { text-align: left; padding: 12px 16px; font-size: 12px; color: #9aa0a6;
+     text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid #2b2f3a; }
+td { padding: 12px 16px; border-bottom: 1px solid #262a33; font-size: 14px; }
+tr:last-child td { border-bottom: none; }
+a { color: #7aa8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+"""
+
+JS = """
+function filterCity() {
+  var v = document.getElementById('city-select').value;
+  document.querySelectorAll('tr[data-city]').forEach(function (tr) {
+    tr.style.display = (v === 'all' || tr.getAttribute('data-city') === v) ? '' : 'none';
+  });
+  document.querySelectorAll('.card[data-city]').forEach(function (c) {
+    c.style.display = (v === 'all' || c.getAttribute('data-city') === v) ? '' : 'none';
+  });
+  document.querySelectorAll('.bar-row[data-city]').forEach(function (b) {
+    b.style.display = (v === 'all' || b.getAttribute('data-city') === v) ? '' : 'none';
+  });
+}
+"""
+
+def build_html(vacancies, generated_at):
+    _, cities_all = stats(vacancies)
+    city_names = sorted(cities_all.keys(), key=lambda c: -cities_all[c]["n"])
+    max_avg = max((c["total"] / c["cnt"] for c in cities_all.values() if c["cnt"]), default=0)
+
+    cards, bars, options = [], [], ['<option value="all">Все города</option>']
+    for c in city_names:
+        st = cities_all[c]
+        avg = st["total"] / st["cnt"] if st["cnt"] else 0
+        w = round(avg / max_avg * 100, 1) if max_avg else 0
+        cards.append(
+            f'<div class="card" data-city="{html.escape(c)}">'
+            f'<div class="city">{html.escape(c)}</div>'
+            f'<div class="num">{st["n"]} вакансий</div>'
+            f'<div class="avg">средняя: {fmt_rub(round(avg)) if st["cnt"] else "—"}</div></div>')
+        bars.append(
+            f'<div class="bar-row" data-city="{html.escape(c)}">'
+            f'<div class="bar-name">{html.escape(c)}</div>'
+            f'<div class="bar-track"><div class="bar-fill" style="width:{w}%"></div></div>'
+            f'<div class="bar-val">{fmt_rub(round(avg)) if st["cnt"] else "—"} · {st["n"]} вакансий</div></div>')
+        options.append(f'<option value="{html.escape(c)}">{html.escape(c)}</option>')
+
+    rows = []
+    for v in vacancies:
+        link = (f'<a href="{html.escape(v["url"], True)}" target="_blank">Работа России ↗</a>'
+                if v["url"] else "—")
+        rows.append(
+            f'<tr data-city="{html.escape(v["city"])}">'
+            f'<td>{html.escape(v["title"])}</td>'
+            f'<td>{html.escape(v["employer"])}</td>'
+            f'<td>{html.escape(v["city"])}</td>'
+            f'<td>{salary_label(v)}</td>'
+            f'<td>{link}</td></tr>')
+
+    return f"""<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Вакансии «аналитик» — Работа России</title>
-<style>
-  :root {{ color-scheme: dark; }}
-  body {{ margin: 0; padding: 24px; background: #14161a; color: #e8eaf0;
-         font: 15px/1.5 "Segoe UI", Arial, sans-serif; }}
-  h1 {{ font-size: 22px; margin: 0 0 4px; }}
-  .subtitle {{ color: #9aa3b2; margin: 0 0 20px; font-size: 13px; }}
-  .cards {{ display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }}
-  .card {{ background: #1d2129; border: 1px solid #2b303c; border-radius: 10px;
-           padding: 12px 18px; min-width: 160px; }}
-  .card-city {{ font-size: 13px; color: #9aa3b2; }}
-  .card-count {{ font-size: 20px; font-weight: 600; margin: 2px 0; }}
-  .card-avg {{ font-size: 13px; color: #9aa3b2; }}
-  table {{ border-collapse: collapse; width: 100%; background: #181b21;
-           border-radius: 10px; overflow: hidden; }}
-  th, td {{ text-align: left; padding: 10px 14px; border-bottom: 1px solid #262b36; }}
-  th {{ color: #9aa3b2; font-weight: 600; font-size: 13px; }}
-  tr:last-child td {{ border-bottom: none; }}
-  tr:hover td {{ background: #1f242e; }}
-  .from {{ color: #6fe0a0; font-variant-numeric: tabular-nums; }}
-  .to {{ color: #ff8fa3; font-variant-numeric: tabular-nums; }}
-  a {{ color: #6aa6ff; text-decoration: none; }}
-  a:hover {{ text-decoration: underline; }}
-  .empty {{ color: #9aa3b2; }}
-</style>
+<title>Вакансии «аналитик» — дашборд</title>
+<style>{CSS}</style>
 </head>
 <body>
 <h1>Вакансии «аналитик»</h1>
-<p class="subtitle">Источник: портал «Работа России» · обновлено: {updated}</p>
-{cards}
-{table}
+<div class="meta">Источник: портал «Работа России» · обновлено: {generated_at}</div>
+<div class="cards">{''.join(cards)}</div>
+<div class="chart"><h2>Средняя зарплата по городам</h2>{''.join(bars) or '<div class="meta">Нет данных для графика</div>'}</div>
+<div class="toolbar">
+  <select id="city-select" onchange="filterCity()">{''.join(options)}</select>
+</div>
+<table>
+<tr><th>Вакансия</th><th>Работодатель</th><th>Город</th><th>Зарплата</th><th>Источник</th></tr>
+{''.join(rows) or '<tr><td colspan="5">Нет данных — запустите сбор: run.bat</td></tr>'}
+</table>
+<script>{JS}</script>
 </body>
-</html>
-"""
-
+</html>"""
 
 def main():
-    rows = read_rows()
-    if not rows:
-        print("vacancies.csv пуст или отсутствует — дашборд НЕ пересобран,")
-        print("старый файл сохранён. Сначала запусти parser_trudvsem.py")
-        print("(двойной клик по run.bat делает всё по порядку).")
-        raise SystemExit(1)
-
+    vacancies = load_vacancies()
+    if not vacancies:
+        print("vacancies.csv пуст или отсутствует — старый дашборд сохранён.")
+        return 1
     from datetime import datetime
-    updated = datetime.now().strftime("%d.%m.%Y %H:%M")
-
-    html_text = TEMPLATE.format(
-        updated=esc(updated),
-        cards=build_city_cards(rows),
-        table=build_table(rows),
-    )
-    with open(HTML_FILE, "w", encoding="utf-8") as f:
+    generated_at = datetime.now().strftime("%d.%m.%Y %H:%M")
+    html_text = build_html(vacancies, generated_at)
+    with open(OUT_PATH, "w", encoding="utf-8") as f:
         f.write(html_text)
-
-    mids = [m for m in (mid_salary(r) for r in rows) if m]
-    print("Дашборд собран: {}".format(HTML_FILE))
-    print("Вакансий: {}".format(len(rows)))
-    if mids:
-        print("Средняя зарплата по выборке: {}".format(fmt_money(int(statistics.mean(mids)))))
-
+    print(f"Дашборд собран: {OUT_PATH} ({len(vacancies)} вакансий)")
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
