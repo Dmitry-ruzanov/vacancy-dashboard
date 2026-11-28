@@ -266,10 +266,42 @@ def save(rows):
         w.writerows(rows)
 
 
+
+def network_alive():
+    """Дешёвая проверка: отвечает ли портал вообще (не тратит бюджет)."""
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            BASE, headers={"User-Agent": USER_AGENT}), timeout=5)
+        return True
+    except urllib.error.HTTPError:
+        return True  # сервер доступен — даже ошибка HTTP означает, что сеть есть
+    except Exception:
+        return False
+
+
+def wait_for_network(max_wait=90, pause=5):
+    """Ждёт появления сети после включения компьютера.
+    Проверка проходит мимо бюджета запросов: light-touch обращение к BASE."""
+    waited = 0
+    while waited < max_wait:
+        if network_alive():
+            if waited:
+                print("сеть появилась через {} с — продолжаю.".format(waited))
+            else:
+                print("сеть уже работает — продолжаю.")
+            return True
+        print("сеть ещё не готова ({} с) — жду {} с...".format(waited, pause))
+        time.sleep(pause)
+        waited += pause
+    print("сеть так и не появилась за {} с — работаю как есть.".format(max_wait))
+    return False
+
+
 def main():
     print("== Парсер вакансий «Работа России» (trudvsem, открытый API) ==")
     print("Фильтр: слово «аналитик» обязательно в НАЗВАНИИ вакансии.")
     print("Бережный режим: до 4 запросов за прогон, потолок — {}.".format(REQUEST_BUDGET))
+    wait_for_network()
     rows = []
     for city, code, federal in CITIES:
         print("Парсим: {}".format(city))
