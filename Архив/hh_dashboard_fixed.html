@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Дашборд вакансий (Простой режим)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background: #f4f6f8; color: #333; }
+        h1 { color: #2c3e50; border-bottom: 3px solid #3498db; display: inline-block; padding-bottom: 5px; }
+        .stats { display: flex; gap: 20px; margin: 20px 0; flex-wrap: wrap; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); flex: 1; min-width: 200px; text-align: center; }
+        .value { font-size: 32px; font-weight: bold; color: #2980b9; margin: 10px 0; }
+        .label { color: #7f8c8d; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
+        .table-container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { background-color: #ecf0f1; color: #2c3e50; }
+        .skill-tag { display: inline-block; background: #3498db; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; margin-right: 5px; }
+        .salary { font-weight: bold; color: #27ae60; }
+    </style>
+</head>
+<body>
+    <h1>📊 Дашборд вакансий</h1>
+    
+    <div class="stats">
+        <div class="card">
+            <div class="label">Всего вакансий</div>
+            <div class="value">5</div>
+        </div>
+        <div class="card">
+            <div class="label">Средняя зарплата</div>
+            <div class="value salary">144000 ₽</div>
+        </div>
+        <div class="card">
+            <div class="label">Уникальных навыков</div>
+            <div class="value">11</div>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <h3>📋 Список вакансий</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Вакансия</th>
+                    <th>Зарплата</th>
+                    <th>Навыки</th>
+                    <th>Компания</th>
+                </tr>
+            </thead>
+            <tbody>
+
+                <tr>
+                    <td><b>Аналитик данных (Junior)</b></td>
+                    <td class="salary">120000 ₽</td>
+                    <td><span class="skill-tag">SQL</span><span class="skill-tag">Python</span><span class="skill-tag">Excel</span></td>
+                    <td>Яндекс</td>
+                </tr>
+
+                <tr>
+                    <td><b>BI-аналитик</b></td>
+                    <td class="salary">180000 ₽</td>
+                    <td><span class="skill-tag">Power BI</span><span class="skill-tag">SQL</span><span class="skill-tag">DWH</span></td>
+                    <td>Сбер</td>
+                </tr>
+
+                <tr>
+                    <td><b>Data Analyst</b></td>
+                    <td class="salary">150000 ₽</td>
+                    <td><span class="skill-tag">Python</span><span class="skill-tag">Pandas</span><span class="skill-tag">PostgreSQL</span></td>
+                    <td>Тинькофф</td>
+                </tr>
+
+                <tr>
+                    <td><b>Системный аналитик</b></td>
+                    <td class="salary">160000 ₽</td>
+                    <td><span class="skill-tag">UML</span><span class="skill-tag">Jira</span><span class="skill-tag">Confluence</span></td>
+                    <td>Авито</td>
+                </tr>
+
+                <tr>
+                    <td><b>Маркетолог-аналитик</b></td>
+                    <td class="salary">110000 ₽</td>
+                    <td><span class="skill-tag">Google Analytics</span><span class="skill-tag">Excel</span><span class="skill-tag">Power BI</span></td>
+                    <td>Wildberries</td>
+                </tr>
+
+            </tbody>
+        </table>
+    </div>
+    <p style="margin-top: 20px; color: #7f8c8d; font-size: 12px;">Этот дашборд работает без внешних библиотек и интернета.</p>
+</body>
+</html>

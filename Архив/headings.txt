@@ -1,0 +1,14 @@
+H1: Functions Defined
+H1: All the Flow You’d Expect
+H1: Compound Data Types
+H1: Intuitive Interpretation
+H1: Quick & Easy to Learn
+H2: Get Started
+H2: Download
+H2: Docs
+H2: Jobs
+H2: Latest News
+H2: Upcoming Events
+H2: Success Stories
+H2: Use Python for…
+H2: >>>Python Software Foundation
