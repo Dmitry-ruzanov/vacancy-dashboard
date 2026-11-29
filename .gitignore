@@ -1,0 +1,11 @@
+# Кэш Python
+__pycache__/
+*.pyc
+
+# Временные файлы Windows
+Thumbs.db
+desktop.ini
+~$*
+
+# Локальные настройки и пароли, если появятся
+.env
