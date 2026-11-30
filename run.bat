@@ -1,59 +1,58 @@
 @echo off
-chcp 65001 >nul
-title Сбор вакансий и дашборд
+title Vacancy parser and dashboard
 
 echo.
 echo ==============================
-echo Шаг 1 из 3: сбор вакансий (Работа России)
+echo Step 1 of 3: parsing vacancies (Trudvsem)
 echo ==============================
 py parser_trudvsem.py
 if errorlevel 1 (
-    echo ПАРСЕР ЗАВЕРШИЛСЯ С ОШИБКОЙ - дашборд не пересобираю.
+    echo PARSER FAILED - dashboard not rebuilt.
     pause
     exit /b 1
 )
 
 echo.
 echo ==============================
-echo Шаг 2 из 3: сборка дашборда
+echo Step 2 of 3: building dashboard
 echo ==============================
 py build_dashboard.py
 if errorlevel 1 (
-    echo ДАШБОРД НЕ СОБРАЛСЯ - пуш не делаем.
+    echo DASHBOARD BUILD FAILED - no push.
     pause
     exit /b 1
 )
 
 echo.
 echo ==============================
-echo Шаг 3 из 3: публикация на GitHub
+echo Step 3 of 3: publishing to GitHub
 echo ==============================
 cd /d "%~dp0"
 
-git add vacancies.csv vacancies.json dashboard.html
+git add vacancies.csv dashboard.html
 
 git status --porcelain | findstr /r "." >nul
 if errorlevel 1 (
-    echo Изменений в данных нет - пушить нечего.
+    echo No data changes - nothing to push.
     pause
     exit /b 0
 )
 
-git commit -m "Обновление данных: %date% %time:~0,5%"
+git commit -m "Auto data update"
 if errorlevel 1 (
-    echo Коммит не создался.
+    echo Commit failed.
     pause
     exit /b 1
 )
 
 git push
 if errorlevel 1 (
-    echo ПУШ НЕ УДАЛСЯ - проверь интернет, данные остались локально.
+    echo PUSH FAILED - check internet, data kept locally.
     pause
     exit /b 1
 )
 
 echo.
-echo === Готово! Сайт обновится через 1-2 минуты ===
+echo === Done! Site will update in 1-2 minutes ===
 echo https://dmitry-ruzanov.github.io/vacancy-dashboard/dashboard.html
 pause
