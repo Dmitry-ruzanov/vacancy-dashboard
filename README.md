@@ -62,4 +62,3 @@
 «аналитик» с государственного портала «Работа России», очищает данные
 и строит дашборд со статистикой зарплат по городам.
 <img width="1600" height="900" alt="изображение" src="https://github.com/user-attachments/assets/9c2f7826-4afd-4a78-887f-fdcacbcd9cde" />
-<img width="1600" height="900" alt="изображение" src="https://github.com/user-attachments/assets/b135dc69-890c-4800-8fa2-7af9d99fb87a" />
