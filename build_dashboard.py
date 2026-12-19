@@ -12,7 +12,7 @@ import sys
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_PATH = os.path.join(BASE_DIR, "vacancies.csv")
-OUT_PATH = os.path.join(BASE_DIR, "dashboard.html")
+OUT_PATH = os.path.join(BASE_DIR, "index.html")
 
 # --- чтение CSV (устойчиво к разным названиям колонок и кодировкам) ---
 

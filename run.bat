@@ -28,7 +28,12 @@ echo ==============================
 echo Step 3 of 3: publishing to GitHub
 echo ==============================
 cd /d "%~dp0"
-
+git pull --rebase --autostash origin main
+if errorlevel 1 (
+    echo PULL FAILED - check internet, nothing pushed.
+    pause
+    exit /b 1
+)
 git add vacancies.csv dashboard.html
 
 git status --porcelain | findstr /r "." >nul
